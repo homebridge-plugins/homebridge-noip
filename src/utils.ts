@@ -30,6 +30,47 @@ export function safeTimerMs(ms: number): number {
 }
 
 /**
+ * What No-IP means by each refusal. `stop` marks the ones that will not change
+ * until the owner fixes something: No-IP asks clients to stop sending updates
+ * after those, and blocks accounts that carry on.
+ */
+const noipRefusals: Record<string, { message: string, stop: boolean }> = {
+  'nohost': {
+    message: 'Hostname supplied does not exist under specified account, client exit and require user to enter new login credentials before performing an additional request.',
+    stop: true,
+  },
+  'badauth': {
+    message: 'Invalid username password combination.',
+    stop: true,
+  },
+  'badagent': {
+    message: 'Client disabled. Client should exit and not perform any more updates without user intervention.',
+    stop: true,
+  },
+  '!donator': {
+    message: 'An update request was sent, including a feature that is not available to that particular user such as offline options.',
+    stop: true,
+  },
+  'abuse': {
+    message: 'Username is blocked due to abuse. Either for not following our update specifications or disabled due to violation of the No-IP terms of service. Our terms of service can be viewed [here](https://www.noip.com/legal/tos). Client should stop sending updates.',
+    stop: true,
+  },
+  '911': {
+    message: 'A fatal error on our side such as a database outage. Retry the update no sooner than 30 minutes.',
+    stop: false,
+  },
+}
+
+/** Explains a reply from No-IP, or returns undefined if it is not a refusal. */
+export function noipRefusal(reply: string): { message: string, stop: boolean } | undefined {
+  return noipRefusals[reply.trim().split(/\s/)[0]]
+}
+
+export function updatesStopped(hostname: string): string {
+  return `No more updates will be sent for ${hostname} until Homebridge is restarted.`
+}
+
+/**
  * Factory function that returns a proxy constructor which selects between the
  * HAP and Matter platform implementations based on the plugin config and
  * whether the Homebridge Matter API is available.

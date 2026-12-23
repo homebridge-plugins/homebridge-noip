@@ -4,6 +4,7 @@
 
 - chore(deps): dependency updates
 - fix: explain why no-ip refused an update, instead of only logging its code
+- fix: stop sending updates to no-ip after a refusal, until homebridge restarts
 
 ## v4.2.8 (2026-11-14)
 
