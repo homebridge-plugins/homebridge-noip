@@ -191,4 +191,48 @@ describe('contactSensor Renewal Functionality', () => {
 
     expect(contactSensor.RenewalInProgress).toBe(false)
   })
+  /**
+   * Only 'good' and 'nochg' replies reached the code that explains them, so a
+   * refused update was logged as the bare code, such as "error: badauth".
+   */
+  describe('when No-IP refuses an update', () => {
+    async function refreshWith(reply: string) {
+      const { request } = await import('undici')
+      ;(request as any).mockResolvedValue({
+        statusCode: 200,
+        body: {
+          text: () => Promise.resolve(reply),
+        },
+      })
+      contactSensor = new ContactSensor(mockPlatform, mockAccessory, mockDevice)
+      // Creating the sensor starts a refresh of its own, so let that one finish
+      await vi.waitFor(() => expect(contactSensor.SensorUpdateInProgress).toBe(false))
+      vi.mocked(mockPlatform.log.error).mockClear()
+      await contactSensor.refreshStatus()
+      contactSensor.shutdown()
+      return vi.mocked(mockPlatform.log.error).mock.calls.map(call => String(call[1]))
+    }
+
+    it.each([
+      ['nohost', 'Hostname supplied does not exist'],
+      ['badauth', 'Invalid username password combination'],
+      ['badagent', 'Client disabled'],
+      ['!donator', 'a feature that is not available'],
+      ['abuse', 'Username is blocked due to abuse'],
+      ['911', 'A fatal error on our side'],
+    ])('explains a %s reply, and nothing else fails', async (reply, message) => {
+      const errors = await refreshWith(`${reply}\r\n`)
+      expect(errors).toHaveLength(1)
+      expect(errors[0]).toContain(message)
+    })
+
+    it('still logs a reply it does not know', async () => {
+      expect(await refreshWith('<html>down for maintenance</html>'))
+        .toEqual(['error: <html>down for maintenance</html>'])
+    })
+
+    it('does not log an error for a good reply', async () => {
+      expect(await refreshWith('good 192.168.1.100')).toEqual([])
+    })
+  })
 })

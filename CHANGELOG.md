@@ -3,6 +3,7 @@
 ### Changed
 
 - chore(deps): dependency updates
+- fix: explain why no-ip refused an update, instead of only logging its code
 
 ## v4.2.8 (2026-11-14)
 
