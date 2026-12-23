@@ -13,7 +13,7 @@ import { request } from 'undici'
 
 import { NoIPPlatform } from './platform.js'
 import { noip, PLATFORM_NAME, PLUGIN_NAME } from './settings.js'
-import { safeTimerMs } from './utils.js'
+import { noipRefusal, safeTimerMs, updatesStopped } from './utils.js'
 
 /**
  * NoIPMatterPlatform
@@ -173,7 +173,7 @@ export class NoIPMatterPlatform extends NoIPPlatform {
 
     const refresh = async (): Promise<void> => {
       try {
-        const inSync = await this.checkHostnameSync(device)
+        const inSync = await this.checkHostnameSync(device, uuid)
         await matterApi.updateAccessoryState(uuid, 'booleanState', { stateValue: inSync })
       } catch (e: any) {
         await this.debugLog(`Matter status refresh failed for ${device.hostname}: ${e.message}`)
@@ -189,7 +189,7 @@ export class NoIPMatterPlatform extends NoIPPlatform {
    * current public IP. A 'nochg' response means the hostname is in sync,
    * mirroring the HAP contact sensor behaviour.
    */
-  private async checkHostnameSync(device: devicesConfig): Promise<boolean> {
+  private async checkHostnameSync(device: devicesConfig, uuid: string): Promise<boolean> {
     const currentIP = device.ipv4or6 === 'ipv6'
       ? await this.publicIPv6(device)
       : await this.publicIPv4(device)
@@ -206,6 +206,14 @@ export class NoIPMatterPlatform extends NoIPPlatform {
     })
     const response = await body.text()
     await this.debugLog(`${device.hostname} statusCode: ${statusCode}, response: ${response}`)
+    const refusal = noipRefusal(response)
+    if (refusal) {
+      await this.errorLog(`${device.hostname}: ${refusal.message}`)
+      if (refusal.stop) {
+        this.matterPollers.get(uuid)?.unsubscribe()
+        await this.errorLog(updatesStopped(device.hostname))
+      }
+    }
     return response.includes('nochg')
   }
 }

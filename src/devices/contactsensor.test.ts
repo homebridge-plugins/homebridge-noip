@@ -222,13 +222,63 @@ describe('contactSensor Renewal Functionality', () => {
       ['911', 'A fatal error on our side'],
     ])('explains a %s reply, and nothing else fails', async (reply, message) => {
       const errors = await refreshWith(`${reply}\r\n`)
-      expect(errors).toHaveLength(1)
       expect(errors[0]).toContain(message)
+      // The only other line allowed is the one saying that updates have stopped
+      expect(errors.slice(1).every(line => line.startsWith('No more updates will be sent'))).toBe(true)
     })
 
     it('still logs a reply it does not know', async () => {
       expect(await refreshWith('<html>down for maintenance</html>'))
         .toEqual(['error: <html>down for maintenance</html>'])
+    })
+
+    it.each([
+      ['nohost', 1],
+      ['badauth', 1],
+      ['badagent', 1],
+      ['!donator', 1],
+      ['abuse', 1],
+      // A fault at No-IP's end, so this one is tried again
+      ['911', 3],
+      ['nochg 192.168.1.100', 3],
+    ])('after a %s reply, sends %i request(s) over three refreshes', async (reply, sent) => {
+      const { request } = await import('undici')
+      ;(request as any).mockResolvedValue({
+        statusCode: 200,
+        body: {
+          text: () => Promise.resolve(reply),
+        },
+      })
+      vi.useFakeTimers()
+      try {
+        mockDevice.refreshRate = 1800
+        contactSensor = new ContactSensor(mockPlatform, mockAccessory, mockDevice)
+        await vi.advanceTimersByTimeAsync(2 * 1800 * 1000 + 1000)
+        expect(request).toHaveBeenCalledTimes(sent)
+      } finally {
+        contactSensor.shutdown()
+        vi.useRealTimers()
+      }
+    })
+
+    it('stops the automatic renewal as well', async () => {
+      const { request } = await import('undici')
+      ;(request as any).mockResolvedValue({
+        statusCode: 200,
+        body: {
+          text: () => Promise.resolve('badauth'),
+        },
+      })
+      vi.useFakeTimers()
+      try {
+        mockDevice.renewalInterval = 1
+        contactSensor = new ContactSensor(mockPlatform, mockAccessory, mockDevice)
+        await vi.advanceTimersByTimeAsync(3 * 24 * 60 * 60 * 1000)
+        expect(request).toHaveBeenCalledTimes(1)
+      } finally {
+        contactSensor.shutdown()
+        vi.useRealTimers()
+      }
     })
 
     it('does not log an error for a good reply', async () => {
