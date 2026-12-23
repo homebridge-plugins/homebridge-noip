@@ -10,8 +10,8 @@ import type { devicesConfig } from '../settings.js'
 
 import { Buffer } from 'node:buffer'
 
-import { interval, throwError } from 'rxjs'
-import { skipWhile, timeout } from 'rxjs/operators'
+import { interval } from 'rxjs'
+import { skipWhile } from 'rxjs/operators'
 import { request } from 'undici'
 
 import { noip } from '../settings.js'
@@ -34,7 +34,6 @@ export class ContactSensor extends deviceBase {
   }
 
   // Others
-  interval: any
   renewalInterval: any
 
   // Updates
@@ -224,13 +223,7 @@ export class ContactSensor extends deviceBase {
       await this.debugWarnLog(`statusCode: ${JSON.stringify(statusCode)}`)
       await this.debugLog(`${ipProvider} ${ipv4or6} respsonse: ${JSON.stringify(response)}`)
       const data = response.trim()
-      const f = data.match(/good|nochg/g)
-      if (f) {
-        await this.debugLog(`data: ${f[0]}`)
-        this.status(f, data)
-      } else {
-        await this.errorLog(`error: ${data}`)
-      }
+      await this.status(data)
       await this.parseStatus(response)
       await this.updateHomeKitCharacteristics()
     } catch (e: any) {
@@ -241,8 +234,12 @@ export class ContactSensor extends deviceBase {
     }
   }
 
-  async status(f: any, data: any): Promise<void> {
-    switch (f[0]) {
+  /**
+   * Explains the reply from No-IP, which starts with a code such as 'good' or
+   * 'badauth'. Awaited by the caller, so a failure in here is caught there.
+   */
+  async status(data: string): Promise<void> {
+    switch (data.split(/\s/)[0]) {
       case 'nochg':
         await this.debugLog(`IP Address has not updated, IP Address: ${data.split(' ')[1]}`)
         break
@@ -254,38 +251,25 @@ export class ContactSensor extends deviceBase {
         break
       case 'nohost':
         await this.errorLog('Hostname supplied does not exist under specified account, client exit and require user to enter new login credentials before performing an additional request.')
-        await this.timeout()
         break
       case 'badauth':
         await this.errorLog('Invalid username password combination.')
-        await this.timeout()
         break
       case 'badagent':
         await this.errorLog('Client disabled. Client should exit and not perform any more updates without user intervention. ')
-        await this.timeout()
         break
       case '!donator':
         await this.errorLog('An update request was sent, ' + 'including a feature that is not available to that particular user such as offline options.')
-        await this.timeout()
         break
       case 'abuse':
         await this.errorLog('Username is blocked due to abuse. Either for not following our update specifications or disabled due to violation of the No-IP terms of service. Our terms of service can be viewed [here](https://www.noip.com/legal/tos). Client should stop sending updates.')
-        await this.timeout()
         break
       case '911':
         await this.errorLog('A fatal error on our side such as a database outage. Retry the update no sooner than 30 minutes. ')
-        await this.timeout()
         break
       default:
-        await this.debugLog(data)
+        await this.errorLog(`error: ${data}`)
     }
-  }
-
-  private async timeout(): Promise<void> {
-    this.interval.pipe(timeout({
-      each: 1000,
-      with: () => throwError(() => new Error('nohost')),
-    })).subscribe({ error: this.errorLog })
   }
 
   /**
