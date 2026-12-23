@@ -43,6 +43,7 @@ Homebridge plugin to keep your No-IP hostnames updated with your current IP addr
 - **Enable Auto Domain Renewal** (off by default) sends your current IP address to No-IP for your hostname on a schedule, meant for free No-IP hostnames:
   - The schedule is every 25 days unless you change **Renewal Interval (Days)**.
   - Both settings can be set for all hostnames, or for each hostname on its own.
+  - This only works in HomeKit mode. If Matter is on for the bridge, set `options.enableMatter: false` to use it.
 
 ### Help/About
 

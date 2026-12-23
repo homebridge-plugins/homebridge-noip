@@ -93,7 +93,7 @@
   <li>To use this plugin, you will need to already have:</li>
   <ul>
     <li><a href="https://nodejs.org" target="_blank">Node</a>: latest version of <code>v22</code>, <code>v24</code> or <code>v26</code> - any other major version is not supported.</li>
-    <li><a href="https://homebridge.io" target="_blank">Homebridge</a>: <code>v2</code> - refer to link for more information and installation instructions.</li>
+    <li><a href="https://homebridge.io" target="_blank">Homebridge</a>: <code>v1.11.4</code> or later, or <code>v2</code> - refer to link for more information and installation instructions.</li>
   </ul>
 </ul>
   <h5>Setup</h5>
@@ -107,8 +107,14 @@
 <ul>
   <li><strong>Matter</strong> support is available when running Homebridge v2.0+ with Matter enabled:</li>
   <ul>
-    <li>The plugin chooses Matter or HAP automatically at runtime based on your Homebridge environment and the <code>enableMatter</code>/<code>preferMatter</code> config options.</li>
+    <li>The plugin chooses Matter or HAP automatically at runtime based on your Homebridge environment and the <code>options.enableMatter</code>/<code>options.preferMatter</code> config options (both on by default).</li>
     <li>If Matter is unavailable or disabled, the plugin falls back to standard HAP registration automatically.</li>
+  </ul>
+  <li><strong>Enable Auto Domain Renewal</strong> (off by default) sends your current IP address to No-IP for your hostname on a schedule, meant for free No-IP hostnames:</li>
+  <ul>
+    <li>The schedule is every 25 days unless you change <strong>Renewal Interval (Days)</strong>.</li>
+    <li>Both settings can be set for all hostnames, or for each hostname on its own.</li>
+    <li>This only works in HomeKit mode. If Matter is on for the bridge, set <code>options.enableMatter: false</code> to use it.</li>
   </ul>
 </ul>
   <h5>Help/About</h5>
