@@ -70,21 +70,71 @@ export class NoIPMatterPlatform extends NoIPPlatform {
       return super.discoverDevices()
     }
 
-    // Matter mode is active, so any HAP accessories restored from cache are stale
-    // leftovers from a previous HAP run and would show up as duplicates in HomeKit
-    if (this.accessories.length) {
-      await this.infoLog(`Removing ${this.accessories.length} stale cached HAP accessories as Matter mode is active`)
-      this.api.unregisterPlatformAccessories(PLUGIN_NAME, PLATFORM_NAME, this.accessories)
-      this.accessories.splice(0)
+    if ((this.api as any).isMatterExternalsOnly?.()) {
+      // Homebridge drops our accessories without an error in this mode
+      await this.infoLog('Matter is on for external accessories only on this bridge, using HomeKit instead')
+      return super.discoverDevices()
     }
 
-    for (const device of await this.devicesToSetUp()) {
+    const devices = await this.devicesToSetUp()
+    let allPublished = devices.length > 0
+    for (const device of devices) {
       await this.infoLog(`Discovered (Matter) ${device.hostname}`)
-      try {
-        await this.createMatterContactSensor(device, matterApi)
-      } catch (e: any) {
-        await this.errorLog(`Failed to set up ${device.hostname} over Matter: ${e.message ?? e}`)
+      if (await this.setUpOverMatter(device, matterApi)) {
+        this.removeHapAccessories([
+          this.api.hap.uuid.generate(device.hostname),
+        ])
+      } else {
+        allPublished = false
+        await this.warnLog(`Homebridge did not publish ${device.hostname} over Matter, using HomeKit instead`)
+        this.setUpContactSensor(device)
       }
+    }
+
+    // Left over from a hostname which is no longer in the settings
+    if (allPublished) {
+      this.removeHapAccessories(this.accessories.map(accessory => accessory.UUID))
+    }
+  }
+
+  /**
+   * Gives whether the device is really published over Matter. Matter can be on and
+   * still not work, for example when its server did not start.
+   */
+  private async setUpOverMatter(device: devicesConfig, matterApi: any): Promise<boolean> {
+    const uuid = matterApi.uuid.generate(device.hostname)
+    try {
+      await this.createMatterContactSensor(device, matterApi)
+      if (device.delete) {
+        return true
+      }
+      // Homebridge accepts a registration that then fails, so read the sensor back
+      for (let tries = 0; tries < 10; tries++) {
+        if (tries) {
+          await new Promise(resolve => setTimeout(resolve, 500))
+        }
+        if (await matterApi.getAccessoryState(uuid, 'booleanState')) {
+          return true
+        }
+      }
+    } catch (e: any) {
+      await this.errorLog(`Failed to set up ${device.hostname} over Matter: ${e.message ?? e}`)
+    }
+    this.matterPollers.get(uuid)?.unsubscribe()
+    this.matterPollers.delete(uuid)
+    return false
+  }
+
+  /**
+   * Remove HomeKit accessories which a Matter one has replaced. Not before that one
+   * is published: a removed accessory loses its room and automations.
+   */
+  private removeHapAccessories(uuids: string[]): void {
+    const replaced = this.accessories.filter(accessory => uuids.includes(accessory.UUID))
+    if (replaced.length) {
+      this.infoLog(`Removing ${replaced.length} cached HAP accessories as Matter mode is active`)
+      this.api.unregisterPlatformAccessories(PLUGIN_NAME, PLATFORM_NAME, replaced)
+      this.accessories = this.accessories.filter(accessory => !replaced.includes(accessory))
     }
   }
 

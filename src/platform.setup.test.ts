@@ -153,7 +153,62 @@ describe('a device that cannot be set up', () => {
 })
 
 it('names the sensor after the name in the settings', async () => {
-  const { launch } = start(NoIPPlatform, [host('home.example.com', { configDeviceName: 'My Address' })])
+  const { launch } = start(NoIPPlatform, [
+    host('home.example.com', { configDeviceName: 'My Address' }),
+  ])
   await launch()
   expect(sensors).toEqual(['My Address'])
+})
+
+/** A sensor removed from homekit loses its room and automations */
+describe('with matter on', () => {
+  const cached = (hostname: string) => ({ UUID: `uuid-${hostname}`, displayName: hostname, context: {} })
+  const removed = (api: any) => api.unregisterPlatformAccessories.mock.calls.flatMap(([, , list]: any[]) => list.map((a: any) => a.UUID))
+
+  async function run(prepare: (matter: any) => void, more?: any) {
+    const matter = makeMatter()
+    prepare(matter)
+    const started = start(NoIPMatterPlatform, [
+      host('home.example.com'),
+    ], matter, more)
+    await started.platform.configureAccessory(cached('home.example.com'))
+    await started.platform.configureAccessory(cached('old.example.com'))
+    vi.useFakeTimers()
+    const launched = started.launch()
+    await vi.advanceTimersByTimeAsync(10000)
+    vi.useRealTimers()
+    await launched
+    return { ...started, matter }
+  }
+
+  it('removes the homekit sensors once the matter one is published', async () => {
+    const { api } = await run(() => {})
+    expect(removed(api)).toEqual(['uuid-home.example.com', 'uuid-old.example.com'])
+    expect(sensors).toEqual([])
+  })
+
+  it.each([
+    [
+      'homebridge refuses the sensor',
+      (matter: any) => matter.registerPlatformAccessories.mockRejectedValue(new Error('Matter server not started')),
+    ],
+    [
+      'the sensor is never published',
+      (matter: any) => matter.getAccessoryState.mockResolvedValue(undefined),
+    ],
+  ])('keeps the homekit sensors, and keeps them working, when %s', async (_name, prepare) => {
+    const { api, platform } = await run(prepare)
+    expect(removed(api)).toEqual([])
+    expect(sensors).toEqual(['home'])
+    expect(platform.matterPollers.size).toBe(0)
+  })
+
+  it('uses homekit when matter is only for external accessories', async () => {
+    const { api, matter } = await run(() => {}, {
+      isMatterExternalsOnly: () => true,
+    })
+    expect(matter.registerPlatformAccessories).not.toHaveBeenCalled()
+    expect(removed(api)).toEqual([])
+    expect(sensors).toEqual(['home'])
+  })
 })
