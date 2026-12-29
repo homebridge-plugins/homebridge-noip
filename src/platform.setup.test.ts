@@ -151,3 +151,9 @@ describe('a device that cannot be set up', () => {
     expect(errors()).toContain('discoverDevices, No Device Config')
   })
 })
+
+it('names the sensor after the name in the settings', async () => {
+  const { launch } = start(NoIPPlatform, [host('home.example.com', { configDeviceName: 'My Address' })])
+  await launch()
+  expect(sensors).toEqual(['My Address'])
+})

@@ -197,7 +197,7 @@ export class NoIPPlatform implements DynamicPlatformPlugin {
         existingAccessory.context = existingAccessory.context || {} // Ensure context is initialized
         existingAccessory.context.device = device
         existingAccessory.displayName = device.configDeviceName
-          ? await this.validateAndCleanDisplayName(device.configDeviceName, 'configDeviceName', device.userDefinedDeviceName)
+          ? await this.validateAndCleanDisplayName(device.configDeviceName, 'configDeviceName', device.configDeviceName)
           : await this.validateAndCleanDisplayName(hostname, 'hostname', hostname)
 
         // Ensure displayName is not empty
@@ -230,7 +230,7 @@ export class NoIPPlatform implements DynamicPlatformPlugin {
       accessory.context = accessory.context || {} // Ensure context is initialized
       accessory.context.device = device
       accessory.displayName = device.configDeviceName
-        ? await this.validateAndCleanDisplayName(device.configDeviceName, 'configDeviceName', device.userDefinedDeviceName)
+        ? await this.validateAndCleanDisplayName(device.configDeviceName, 'configDeviceName', device.configDeviceName)
         : await this.validateAndCleanDisplayName(hostname, 'hostname', hostname)
 
       // Ensure displayName is not empty
