@@ -78,13 +78,13 @@ export class NoIPMatterPlatform extends NoIPPlatform {
       this.accessories.splice(0)
     }
 
-    try {
-      for (const device of this.config.devices!) {
-        await this.infoLog(`Discovered (Matter) ${device.hostname}`)
+    for (const device of await this.devicesToSetUp()) {
+      await this.infoLog(`Discovered (Matter) ${device.hostname}`)
+      try {
         await this.createMatterContactSensor(device, matterApi)
+      } catch (e: any) {
+        await this.errorLog(`Failed to set up ${device.hostname} over Matter: ${e.message ?? e}`)
       }
-    } catch {
-      await this.errorLog('discoverDevices (Matter), No Device Config')
     }
   }
 

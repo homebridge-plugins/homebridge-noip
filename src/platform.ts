@@ -148,18 +148,37 @@ export class NoIPPlatform implements DynamicPlatformPlugin {
     }
   }
 
+  /** The devices which can be set up. A device without a hostname has nothing to update. */
+  protected async devicesToSetUp(): Promise<devicesConfig[]> {
+    const devices = this.config.devices
+    if (!Array.isArray(devices)) {
+      await this.errorLog('discoverDevices, No Device Config')
+      return []
+    }
+    const usable = devices.filter(device => device && typeof device.hostname === 'string' && device.hostname.trim())
+    if (usable.length < devices.length) {
+      await this.errorLog(`Skipping ${devices.length - usable.length} device(s) without a hostname. Add the hostname in the plugin settings.`)
+    }
+    return usable
+  }
+
   /**
    * This method is used to discover the your location and devices.
    * Accessories are registered by either their DeviceClass, DeviceModel, or DeviceID
    */
   async discoverDevices() {
+    for (const device of await this.devicesToSetUp()) {
+      await this.infoLog(`Discovered ${device.hostname}`)
+      this.setUpContactSensor(device)
+    }
+  }
+
+  /** Never rejects: an error in one device must not stop homebridge */
+  protected async setUpContactSensor(device: devicesConfig): Promise<void> {
     try {
-      for (const device of this.config.devices!) {
-        await this.infoLog(`Discovered ${device.hostname}`)
-        this.createContactSensor(device)
-      }
-    } catch {
-      await this.errorLog('discoverDevices, No Device Config')
+      await this.createContactSensor(device)
+    } catch (e: any) {
+      await this.errorLog(`Failed to set up ${device.hostname}: ${e.message ?? e}`)
     }
   }
 
