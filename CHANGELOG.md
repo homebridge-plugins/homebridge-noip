@@ -7,6 +7,7 @@
 - fix: use the device name from the settings in homekit mode
 - fix(matter): keep the homekit sensors until the matter ones are really published
 - fix(matter): show the sensor as not reachable when no-ip cannot be checked
+- chore(deps): dependency updates
 
 ## v4.2.9 (2026-12-27)
 
