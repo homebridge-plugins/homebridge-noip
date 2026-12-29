@@ -64,3 +64,61 @@ describe('when No-IP refuses an update in matter mode', () => {
     expect(errors).toEqual([])
   })
 })
+
+/** The sensor kept saying "up to date" when nobody could know */
+describe('when No-IP cannot be reached in matter mode', () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => {
+    vi.useRealTimers()
+    request.mockReset()
+  })
+
+  it('shows the sensor as not reachable, until a check works again', async () => {
+    const host: any = Object.create(NoIPMatterPlatform.prototype)
+    host.matterPollers = new Map()
+    host.publicIPv4 = vi.fn().mockResolvedValue('192.168.1.100')
+    host.getVersion = vi.fn().mockResolvedValue('4.2.9')
+    host.debugLog = vi.fn()
+    host.errorLog = vi.fn()
+    const updateAccessoryState = vi.fn()
+    request.mockRejectedValue(new Error('getaddrinfo ENOTFOUND'))
+
+    host.startMatterPolling({ hostname: 'test.example.com', refreshRate: 1800 }, { updateAccessoryState }, 'uuid-1')
+    await vi.advanceTimersByTimeAsync(1800 * 1000 + 1000)
+    expect(updateAccessoryState.mock.calls).toEqual([
+      [
+        'uuid-1',
+        'bridgedDeviceBasicInformation',
+        { reachable: false },
+      ],
+    ])
+    expect(host.errorLog).toHaveBeenCalledWith('test.example.com: failed to update status, Error: getaddrinfo ENOTFOUND')
+
+    updateAccessoryState.mockClear()
+    request.mockResolvedValue({
+      statusCode: 200,
+      body: {
+        text: async () => 'nochg 192.168.1.100',
+      },
+    })
+    await vi.advanceTimersByTimeAsync(2 * 1800 * 1000)
+    host.matterPollers.forEach((poller: any) => poller.unsubscribe())
+    expect(updateAccessoryState.mock.calls).toEqual([
+      [
+        'uuid-1',
+        'booleanState',
+        { stateValue: true },
+      ],
+      [
+        'uuid-1',
+        'bridgedDeviceBasicInformation',
+        { reachable: true },
+      ],
+      [
+        'uuid-1',
+        'booleanState',
+        { stateValue: true },
+      ],
+    ])
+  })
+})

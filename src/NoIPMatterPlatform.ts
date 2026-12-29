@@ -197,7 +197,8 @@ export class NoIPMatterPlatform extends NoIPPlatform {
         },
         clusters: {
           booleanState: {
-            stateValue: true,
+            // Not known yet, which HomeKit mode shows in the same way
+            stateValue: false,
           },
         },
       }
@@ -221,12 +222,27 @@ export class NoIPMatterPlatform extends NoIPPlatform {
 
     const refreshRate = (device.refreshRate ?? this.platformRefreshRate ?? 1800) as number
 
+    let reachable = true
+    const showReachable = async (value: boolean): Promise<void> => {
+      if (value === reachable) {
+        return
+      }
+      try {
+        await matterApi.updateAccessoryState(uuid, 'bridgedDeviceBasicInformation', { reachable: value })
+        reachable = value
+      } catch (e: any) {
+        await this.debugLog(`Could not show ${device.hostname} as ${value ? 'reachable' : 'not reachable'}: ${e.message ?? e}`)
+      }
+    }
+
     const refresh = async (): Promise<void> => {
       try {
         const inSync = await this.checkHostnameSync(device, uuid)
         await matterApi.updateAccessoryState(uuid, 'booleanState', { stateValue: inSync })
+        await showReachable(true)
       } catch (e: any) {
-        await this.debugLog(`Matter status refresh failed for ${device.hostname}: ${e.message}`)
+        await this.errorLog(`${device.hostname}: failed to update status, Error: ${e.message ?? e}`)
+        await showReachable(false)
       }
     }
 

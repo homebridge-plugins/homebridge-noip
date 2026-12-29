@@ -182,8 +182,10 @@ describe('with matter on', () => {
   }
 
   it('removes the homekit sensors once the matter one is published', async () => {
-    const { api } = await run(() => {})
+    const { api, matter } = await run(() => {})
     expect(removed(api)).toEqual(['uuid-home.example.com', 'uuid-old.example.com'])
+    // open means "not known to be up to date"
+    expect(matter.registerPlatformAccessories.mock.calls[0][2][0].clusters.booleanState.stateValue).toBe(false)
     expect(sensors).toEqual([])
   })
 
