@@ -4,6 +4,7 @@
 
 - chore(deps): update the antfu eslint config to v11
 - feat(ui): use the shared settings page of the homebridge plugins
+- chore(deps): dependency updates
 
 ## v4.2.10 (2026-12-29)
 
