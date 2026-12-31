@@ -1,8 +1,9 @@
-## v4.2.11 (Pending Release)
+## v4.3.0 (Pending Release)
 
 ### Changed
 
 - chore(deps): update the antfu eslint config to v11
+- feat(ui): use the shared settings page of the homebridge plugins
 
 ## v4.2.10 (2026-12-29)
 
