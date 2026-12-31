@@ -1,3 +1,9 @@
+## v4.3.2 (Pending Release)
+
+### Changed
+
+- chore(github): let Dependabot check for updates once a month, with small updates together
+
 ## v4.3.1 (2026-12-31)
 
 ### Changed
