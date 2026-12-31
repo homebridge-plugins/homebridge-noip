@@ -4,6 +4,7 @@
 
 - chore(github): let Dependabot check for updates once a month, with small updates together
 - chore: remove ts-node, nodemon and typedoc, which nothing uses
+- chore: use the same typescript settings as the other plugins
 
 ## v4.3.1 (2026-12-31)
 
