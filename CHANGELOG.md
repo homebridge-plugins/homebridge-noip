@@ -3,6 +3,7 @@
 ### Changed
 
 - fix(ui): show the same logo on the settings page as in the readme
+- fix(ui): make the logo on the settings page as big as in the other plugins
 
 ## v4.3.0 (2026-12-31)
 

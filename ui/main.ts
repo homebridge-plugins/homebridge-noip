@@ -5,7 +5,7 @@ import Intro from './Intro.vue'
 
 export default definePluginUi({
   name: 'homebridge-noip',
-  logo: { src: logo, width: '40%' },
+  logo: { src: logo, width: '60%' },
   firstConfig: { name: 'NoIP' },
   intro: Intro,
   tabs: [
