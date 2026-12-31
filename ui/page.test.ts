@@ -24,7 +24,7 @@ it('shows the details of a hostname', async () => {
 
 it('helps a new user, and gives them the first settings', async () => {
   const { click, host, text } = await openPage(ui, {}, 'NoIP')
-  expect(text()).toContain('Create your own NoIP hostname')
+  expect(text()).toContain('create your own No-IP hostname')
   await click('Continue →')
   expect(host.isFormShown).toBe(true)
   expect(host.save()).toEqual([
